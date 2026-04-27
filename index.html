@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>日志道具数据查看工具</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card-bg: #ffffff;
+      --border: #e0e4f0;
+      --primary: #3f51b5;
+      --primary-light: #5c6bc0;
+      --text-main: #333;
+      --text-soft: #666;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: radial-gradient(circle at top left, #eef1ff 0, #f5f7fb 40%, #f5f7fb 100%);
+      color: var(--text-main);
+      font-size: 14px;
+    }
+    h1 {
+      margin: 0 0 18px;
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: 0 6px 18px rgba(15, 35, 52, 0.08);
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      border: 1px solid rgba(63, 81, 181, 0.10);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    textarea {
+      width: 100%;
+      height: 180px;
+      font-family: "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 12px;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      resize: vertical;
+      background: #fbfbff;
+    }
+    button {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--primary);
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover {
+      background: var(--primary-light);
+      border-color: var(--primary-light);
+    }
+    .btn-secondary {
+      background: #fff;
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    .btn-secondary:hover {
+      background: #eef0ff;
+    }
+    .label {
+      font-size: 12px;
+      color: var(--text-soft);
+      margin-bottom: 4px;
+    }
+    .status {
+      font-size: 12px;
+      color: var(--text-soft);
+      margin-top: 6px;
+    }
+    .layout-row {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .left-panel {
+      min-width: 220px;
+      max-width: 260px;
+      flex: 0 0 auto;
+    }
+    .right-panel {
+      flex: 1 1 auto;
+      min-width: 260px;
+    }
+    select {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+    .checkbox-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--text-soft);
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 10px;
+      background: #fff;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #edf0f7;
+      font-size: 12px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      background: #f3f4fc;
+      font-weight: 500;
+      color: var(--text-soft);
+    }
+    tr:nth-child(even) td {
+      background: #fafbff;
+    }
+    .table-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>日志道具数据查看工具</h1>
+
+<!-- 输入区域 -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">数据输入</div>
+    <button onclick="parseData()">解析数据</button>
+  </div>
+  <div class="label">粘贴原始日志数据：</div>
+  <textarea id="rawInput" placeholder="在这里粘贴以 id:... 开头的原始数据"></textarea>
+  <div id="parseStatus" class="status"></div>
+</div>
+
+<!-- 展示区域 -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">数据查看</div>
+    <button class="btn-secondary" onclick="copyTableData()">复制当前表格数据</button>
+  </div>
+
+  <div class="layout-row">
+    <!-- 左侧控制区域 -->
+    <div class="left-panel">
+      <div class="label">选择日期（自动默认最新一天）</div>
+      <select id="dateSelect" onchange="renderTable()">
+        <option value="">（请先解析数据）</option>
+      </select>
+
+      <label class="checkbox-inline">
+        <!-- 默认勾选合并道具数量 -->
+        <input type="checkbox" id="mergeBiz" checked onchange="renderTable()">
+        合并道具数量（按道具ID汇总）
+      </label>
+
+      <div id="tableStatus" class="status"></div>
+    </div>
+
+    <!-- 右侧表格区域 -->
+    <div class="right-panel">
+      <div id="tableContainer"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 道具ID -> 名称映射
+  const itemNameMap = {
+    '503001': '多彩龙晶-琥珀黄',
+    '503002': '多彩龙晶-冰川蓝',
+    '505008': '致命曼巴-娜塔莉亚（A）',
+    '505011': '艾丝美拉达-荆棘之舞（A）',
+    '503030': '落日熔金回城特效',
+    '503031': '515派对',
+    '503032': '晶石',
+    '503019': '欧若拉--雪崩',
+    '503022': '迪亚斯--哭泣',
+    '503004': '嗷呜',
+    '503005': '515：绾绾',
+    '503025': '抱抱~',
+    '503027': '迪亚斯--BangBang牌幸运一击',
+    '503008': '疾速头像框',
+    '503028': '飞龙在天'
+  };
+
+  // 排序顺序
+  const itemOrder = [
+    '503001',
+    '503002',
+    '505008',
+    '505011',
+    '503030',
+    '503031',
+    '503032',
+    '503019',
+    '503022',
+    '503004',
+    '503005',
+    '503025',
+    '503027',
+    '503008',
+    '503028'
+  ];
+
+  const itemOrderIndex = {};
+  itemOrder.forEach((biz, idx) => {
+    itemOrderIndex[biz] = idx;
+  });
+
+  function compareBizByOrder(a, b) {
+    const aIdx = (a in itemOrderIndex) ? itemOrderIndex[a] : Infinity;
+    const bIdx = (b in itemOrderIndex) ? itemOrderIndex[b] : Infinity;
+    if (aIdx === bIdx) {
+      const aNum = Number(a);
+      const bNum = Number(b);
+      if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) return aNum - bNum;
+      return a.localeCompare(b);
+    }
+    return aIdx - bIdx;
+  }
+
+  // 按日期存储记录：{ date, biz, sub, count }
+  let byDate = {};
+
+  function parseData() {
+    const raw = document.getElementById('rawInput').value;
+    const lines = raw.split(/\r?\n/);
+    byDate = {};
+    let recordCount = 0;
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      if (!trimmed.startsWith('id:')) continue;
+
+      const parts = trimmed.split(/\s+/);
+      if (parts.length < 2) continue;
+
+      const idPart = parts[0];
+      const countPart = parts[1];
+
+      const idValue = idPart.replace(/^id:/, '');
+      const idPieces = idValue.split('_');
+      if (idPieces.length < 3) continue;
+
+      const date = idPieces[0];
+      const biz  = idPieces[1];
+      const sub  = idPieces.slice(2).join('_');
+
+      const countStr = countPart.replace(/^count:/, '');
+      const count = Number(countStr);
+      if (Number.isNaN(count)) continue;
+
+      if (!byDate[date]) byDate[date] = [];
+      byDate[date].push({ date, biz, sub, count });
+      recordCount++;
+    }
+
+    const status = document.getElementById('parseStatus');
+    const dateSelect = document.getElementById('dateSelect');
+
+    dateSelect.innerHTML = '';
+    const dates = Object.keys(byDate).sort();
+
+    if (dates.length === 0) {
+      dateSelect.innerHTML = '<option value="">未解析到有效日期</option>';
+      status.textContent = '未解析到有效记录，请确认数据格式。';
+      document.getElementById('tableContainer').innerHTML = '';
+      document.getElementById('tableStatus').textContent = '';
+      return;
+    }
+
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = '请选择日期';
+    dateSelect.appendChild(defaultOpt);
+
+    dates.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = d;
+      dateSelect.appendChild(opt);
+    });
+
+    status.textContent = `已解析 ${dates.length} 个日期，共 ${recordCount} 条记录。`;
+
+    // 默认选择最新日期并直接渲染（此时 mergeBiz 默认是勾选状态）
+    const latest = dates[dates.length - 1];
+    dateSelect.value = latest;
+    renderTable();
+  }
+
+  function renderTable() {
+    const dateSelect = document.getElementById('dateSelect');
+    const selectedDate = dateSelect.value;
+    const container = document.getElementById('tableContainer');
+    const status = document.getElementById('tableStatus');
+    const mergeBiz = document.getElementById('mergeBiz').checked;
+
+    container.innerHTML = '';
+    status.textContent = '';
+
+    if (!selectedDate) {
+      status.textContent = '请选择一个日期查看对应数据。';
+      return;
+    }
+
+    const records = byDate[selectedDate] || [];
+    if (records.length === 0) {
+      status.textContent = '该日期无数据。';
+      return;
+    }
+
+    if (mergeBiz) {
+      const map = {};
+      for (const r of records) {
+        if (!map[r.biz]) map[r.biz] = 0;
+        map[r.biz] += r.count;
+      }
+      const rows = Object.keys(map)
+        .sort(compareBizByOrder)
+        .map(biz => ({
+          biz,
+          name: itemNameMap[biz] || '',
+          count: map[biz]
+        }));
+
+      status.textContent = `日期 ${selectedDate} 共 ${records.length} 条记录，合并后 ${rows.length} 个道具ID。`;
+
+      const table = document.createElement('table');
+      table.id = 'dataTable';
+
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+      ['道具名称', '道具ID', '合计count'].forEach(h => {
+        const th = document.createElement('th');
+        th.textContent = h;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+
+        const tdName = document.createElement('td');
+        tdName.textContent = r.name;
+        tr.appendChild(tdName);
+
+        const tdBiz = document.createElement('td');
+        tdBiz.textContent = r.biz;
+        tr.appendChild(tdBiz);
+
+        const tdCount = document.createElement('td');
+        tdCount.textContent = r.count;
+        tr.appendChild(tdCount);
+
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+      container.appendChild(table);
+    } else {
+      const sorted = [...records].sort((a, b) => {
+        const cmpBiz = compareBizByOrder(a.biz, b.biz);
+        if (cmpBiz !== 0) return cmpBiz;
+        return a.sub.localeCompare(b.sub);
+      });
+
+      status.textContent = `日期 ${selectedDate} 共 ${sorted.length} 条记录（未合并）。`;
+
+      const table = document.createElement('table');
+      table.id = 'dataTable';
+
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+      ['道具名称', '道具ID', '子码', 'count'].forEach(h => {
+        const th = document.createElement('th');
+        th.textContent = h;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      sorted.forEach(r => {
+        const tr = document.createElement('tr');
+
+        const tdName = document.createElement('td');
+        tdName.textContent = itemNameMap[r.biz] || '';
+        tr.appendChild(tdName);
+
+        const tdBiz = document.createElement('td');
+        tdBiz.textContent = r.biz;
+        tr.appendChild(tdBiz);
+
+        const tdSub = document.createElement('td');
+        tdSub.textContent = r.sub;
+        tr.appendChild(tdSub);
+
+        const tdCount = document.createElement('td');
+        tdCount.textContent = r.count;
+        tr.appendChild(tdCount);
+
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+      container.appendChild(table);
+    }
+  }
+
+  async function copyTableData() {
+    const table = document.getElementById('dataTable');
+    const status = document.getElementById('tableStatus');
+
+    if (!table) {
+      status.textContent = '没有可复制的表格，请先选择日期并解析数据。';
+      return;
+    }
+
+    const lines = [];
+    const rows = table.querySelectorAll('tr');
+
+    rows.forEach(row => {
+      const cells = row.querySelectorAll('th, td');
+      const values = [];
+      cells.forEach(cell => values.push(cell.textContent.trim()));
+      lines.push(values.join('\t'));
+    });
+
+    const text = lines.join('\n');
+
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = '表格数据已复制到剪贴板（可直接粘贴到 Excel 等）。';
+    } catch (e) {
+      status.textContent = '复制失败：浏览器可能不支持 clipboard API。';
+    }
+  }
+</script>
+
+</body>
+</html>
